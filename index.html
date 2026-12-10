@@ -99,7 +99,7 @@
       let transactions=loadTransactions(),categoryChart=null,monthlyChart=null,toastTimer=null;
       function loadTransactions(){try{const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(data)?data.filter(validTransaction):[]}catch{return []}}
       function validTransaction(t){return t&&typeof t.id==='string'&&['income','expense'].includes(t.type)&&Number.isFinite(Number(t.amount))&&Number(t.amount)>0&&typeof t.description==='string'&&typeof t.category==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)}
-      function persist(){localStorage.setItem(STORAGE_KEY,JSON.stringify(transactions))}
+      function persist(){localStorage.setItem(STORAGE_KEY,JSON.stringify(transactions));window.claroMarkSyncDirty?.()}
       function money(value){const currency=els.currency.value;try{return new Intl.NumberFormat('es-AR',{style:'currency',currency,maximumFractionDigits:currency==='CLP'?0:2}).format(value)}catch{return `${currency} ${Number(value).toFixed(2)}`}}
       function localDate(iso){const [y,m,d]=iso.split('-').map(Number);return new Date(y,m-1,d)}
       function dateText(iso){return new Intl.DateTimeFormat('es-AR',{day:'2-digit',month:'short',year:'numeric'}).format(localDate(iso))}
@@ -134,6 +134,7 @@
   </script>
 </body>
 </html>
+
 
 
 
