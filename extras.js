@@ -8,18 +8,19 @@
   const SYNC_REVISION_KEY = 'claro-sync-revision-v1';
   const DEFAULT_EXPENSES = ['Vivienda','Alimentación','Transporte','Salud','Ocio','Compras','Servicios','Educación','Otros'];
   const DEFAULT_INCOMES = ['Salario','Freelance','Inversiones','Ventas','Regalo','Otros'];
+  const DEFAULT_TYPES = [{id:'expense',label:'Gasto',nature:'expense',builtIn:true},{id:'income',label:'Ingreso',nature:'income',builtIn:true}];
   const $ = (selector, root=document) => root.querySelector(selector);
   const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
   const monthKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
   const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const readJson = (key, fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; } };
   const getTx = () => { const v=readJson(DATA_KEY,[]); return Array.isArray(v)?v:[]; };
-  const defaults = {expenseCategories:DEFAULT_EXPENSES,incomeCategories:DEFAULT_INCOMES,types:[{id:'expense',label:'Gasto',nature:'expense',builtIn:true},{id:'income',label:'Ingreso',nature:'income',builtIn:true}],budgets:[],goals:[],recurring:[],descriptions:{}};
+  const defaults = {expenseCategories:DEFAULT_EXPENSES,incomeCategories:DEFAULT_INCOMES,types:DEFAULT_TYPES.map(type=>({...type})),budgets:[],goals:[],recurring:[],descriptions:{}};
   let settings = {...defaults,...readJson(SETTINGS_KEY,{})};
   let supabaseClient=null, currentUser=null, syncTimer=null, syncBusy=false, dirtyGeneration=0;
-  settings.types = Array.isArray(settings.types)&&settings.types.length ? settings.types : defaults.types;
-  settings.expenseCategories = Array.isArray(settings.expenseCategories)?settings.expenseCategories:DEFAULT_EXPENSES;
-  settings.incomeCategories = Array.isArray(settings.incomeCategories)?settings.incomeCategories:DEFAULT_INCOMES;
+  settings.types = Array.isArray(settings.types)&&settings.types.length ? settings.types : DEFAULT_TYPES.map(type=>({...type}));
+  settings.expenseCategories = Array.isArray(settings.expenseCategories)?settings.expenseCategories:[...DEFAULT_EXPENSES];
+  settings.incomeCategories = Array.isArray(settings.incomeCategories)?settings.incomeCategories:[...DEFAULT_INCOMES];
   settings.budgets = Array.isArray(settings.budgets)?settings.budgets:[];
   settings.goals = Array.isArray(settings.goals)?settings.goals:[];
   settings.recurring = Array.isArray(settings.recurring)?settings.recurring:[];
@@ -114,9 +115,12 @@
   const SNAPSHOT_TABLE='esfp_snapshots';
   const configForm=$('#supabaseConfigForm'), authForm=$('#supabaseAuthForm');
   const showSyncStatus=message=>{const node=$('#syncStatus');if(node)node.textContent=message;};
-  const hasLocalContent=()=>getTx().length>0||settings.budgets.length>0||settings.goals.length>0||settings.recurring.length>0||Object.keys(settings.descriptions).length>0;
+  const hasLocalContent=()=>getTx().length>0||JSON.stringify(settings)!==JSON.stringify(defaults);
   const localSnapshot=()=>({transactions:getTx(),settings:{...settings,currency:$('#currency')?.value||settings.currency||'ARS'},currency:$('#currency')?.value||settings.currency||'ARS'});
   const sameSnapshot=(a,b)=>JSON.stringify(a?.transactions||[])===JSON.stringify(b?.transactions||[])&&JSON.stringify(a?.settings||{})===JSON.stringify(b?.settings||{})&&a?.currency===b?.currency;
+  function mergeList(remote=[],local=[],key=item=>item.id){const merged=new Map();[...remote,...local].forEach(item=>{if(item&&typeof item==='object')merged.set(key(item),item)});return [...merged.values()];}
+  function mergeSnapshots(remoteSnapshot){const local=localSnapshot(),remote=remoteSnapshot||{},remoteSettings=remote.settings||{},mergedSettings={...remoteSettings,...local.settings};for(const key of ['types','budgets','goals','recurring'])mergedSettings[key]=mergeList(remoteSettings[key]||[],local.settings[key]||[],item=>item.id||`${item.label||item.name}:${item.nature||''}`);for(const key of ['expenseCategories','incomeCategories'])mergedSettings[key]=[...new Map([...(remoteSettings[key]||[]),...(local.settings[key]||[])].map(value=>[String(value).toLocaleLowerCase('es'),value])).values()];const descriptions={};for(const source of [remoteSettings.descriptions||{},local.settings.descriptions||{}])for(const [key,values] of Object.entries(source))descriptions[key]=[...new Set([...(descriptions[key]||[]),...(Array.isArray(values)?values:[])])];mergedSettings.descriptions=descriptions;const transactions=mergeList(remote.transactions||[],local.transactions,item=>item.id).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.id).localeCompare(String(b.id)));return{transactions,settings:mergedSettings,currency:local.currency||remote.currency||'ARS'};}
+  async function mergeAndPush(remoteSnapshot,revision){const before=localSnapshot(),merged=mergeSnapshots(remoteSnapshot);settings=merged.settings;settings.currency=merged.currency;if($('#currency'))$('#currency').value=merged.currency;localStorage.setItem(DATA_KEY,JSON.stringify(merged.transactions));localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));if(revision)localStorage.setItem(SYNC_REVISION_KEY,revision);markDirty();showSyncStatus('Combinando movimientos de este dispositivo y Supabase…');await pushSnapshot();if(!sameSnapshot(before,merged))location.reload();}
   function updateAuthControls(){const cfg=readJson(SUPABASE_CONFIG_KEY,{});$('#supabaseUrl').value=cfg.url||'';$('#supabaseAnonKey').value=cfg.key||'';$('#supabaseSignIn').hidden=!cfg.url||Boolean(currentUser);$('#supabaseSignUp').hidden=!cfg.url||Boolean(currentUser);$('#supabaseSignOut').hidden=!currentUser;$('#supabaseEmail').disabled=!cfg.url||Boolean(currentUser);$('#supabasePassword').disabled=!cfg.url||Boolean(currentUser);}
   async function pushSnapshot(){const generation=dirtyGeneration,snapshot=localSnapshot(),stamp=new Date().toISOString();const {data,error}=await supabaseClient.from(SNAPSHOT_TABLE).upsert({user_id:currentUser.id,snapshot,updated_at:stamp},{onConflict:'user_id'}).select('updated_at').single();if(error)throw error;localStorage.setItem(SYNC_REVISION_KEY,data.updated_at||stamp);if(generation!==dirtyGeneration){localStorage.setItem(SYNC_DIRTY_KEY,'1');showSyncStatus('Hay cambios nuevos; terminando de sincronizar…');clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncCloud(),250);return;}localStorage.removeItem(SYNC_DIRTY_KEY);showSyncStatus(`Sincronizado con ${currentUser.email||'tu cuenta'} · ${new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-digit'}).format(new Date())}`);}
   function applyRemote(snapshot,revision){const data=snapshot||{},remoteTx=Array.isArray(data.transactions)?data.transactions:[],remoteSettings=data.settings&&typeof data.settings==='object'?data.settings:{...defaults};remoteSettings.currency=data.currency||remoteSettings.currency||'ARS';const before=localSnapshot(),after={transactions:remoteTx,settings:remoteSettings,currency:remoteSettings.currency};localStorage.setItem(DATA_KEY,JSON.stringify(remoteTx));localStorage.setItem(SETTINGS_KEY,JSON.stringify(remoteSettings));localStorage.removeItem(SYNC_DIRTY_KEY);if(revision)localStorage.setItem(SYNC_REVISION_KEY,revision);if(!sameSnapshot(before,after))location.reload();else showSyncStatus(`Actualizado desde Supabase · ${new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-digit'}).format(new Date())}`);}
@@ -129,16 +133,12 @@
       if(error)throw error;
       const dirty=localStorage.getItem(SYNC_DIRTY_KEY)==='1',revision=localStorage.getItem(SYNC_REVISION_KEY);
       if(!row){await pushSnapshot();return;}
-      // On first connection, explicitly choose which existing copy to keep.
       if(!dirty&&!revision&&hasLocalContent()){
-        const useCloud=confirm('Este dispositivo ya tiene datos y la nube también. Aceptar: usar la copia de Supabase. Cancelar: conservar este dispositivo y reemplazar la copia en la nube.');
-        if(useCloud){applyRemote(row.snapshot,row.updated_at);return;}
-        localStorage.setItem(SYNC_DIRTY_KEY,'1');await pushSnapshot();return;
+        await mergeAndPush(row.snapshot,row.updated_at);return;
       }
       if(dirty){
         if(!revision||revision!==row.updated_at){
-          const useCloud=confirm('Hay cambios guardados en Supabase que no están en este dispositivo. Aceptar: cargar los datos de Supabase. Cancelar: subir los datos de este dispositivo y reemplazar la copia en la nube.');
-          if(useCloud){applyRemote(row.snapshot,row.updated_at);return;}
+          await mergeAndPush(row.snapshot,row.updated_at);return;
         }
         await pushSnapshot();return;
       }
