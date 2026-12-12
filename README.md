@@ -26,3 +26,4 @@ No uses ni publiques una clave `service_role`. La tabla aplica Row Level Securit
 
 En el repositorio, abre **Settings → Pages**. En **Build and deployment**, selecciona **Deploy from a branch**, la rama `main` y la carpeta `/(root)`, y guarda. GitHub publicará `index.html` y sus archivos junto a él.
 
+
