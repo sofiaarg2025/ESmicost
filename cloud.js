@@ -38,7 +38,7 @@
   }
   function enableWrites() {
     const disabled = !online || blocked || Boolean(saving);
-    for (const node of document.querySelectorAll('#addButton,#resetButton,#currency,#processRecurring,[data-edit],[data-delete],[data-budget-delete],[data-goal-add],[data-goal-delete],[data-recurring-delete],[data-type-save],[data-type-delete],[data-category-save],[data-category-delete],.app form button,.app form input,.app form select,#movementForm input,#movementForm select,#movementForm button[type="submit"],#importJsonButton')) node.disabled = disabled;
+    for (const node of document.querySelectorAll('#addButton,#resetButton,#currency,#processRecurring,[data-edit],[data-delete],[data-budget-delete],[data-goal-add],[data-goal-delete],[data-recurring-delete],[data-type-save],[data-type-delete],[data-category-save],[data-category-delete],.app form button,.app form input,.app form select,#movementForm input,#movementForm select,#movementForm button[type="submit"],#importJsonButton,[data-card-action],#cardUseBalance,#creditCardCancel')) node.disabled = disabled;
     $('#refreshCloud').disabled = Boolean(saving) || blocked;
   }
   function loaded(snapshot) {
@@ -105,7 +105,7 @@
   }
   function conflictSummary(snapshot) {
     const txs = snapshot.transactions.map(tx => `${tx.date} · ${tx.description} · ${tx.type === 'income' ? 'Ingreso' : 'Gasto'} · ${tx.category} · ${tx.amount}`);
-    return `${txs.length} movimientos\n\n${txs.join('\n') || 'Sin movimientos'}\n\nPresupuestos: ${snapshot.settings.budgets?.length || 0}\nMetas: ${snapshot.settings.goals?.length || 0}\nRecurrencias: ${snapshot.settings.recurring?.length || 0}`;
+    return `${txs.length} movimientos\n\n${txs.join('\n') || 'Sin movimientos'}\n\nPresupuestos: ${snapshot.settings.budgets?.length || 0}\nMetas: ${snapshot.settings.goals?.length || 0}\nRecurrencias: ${snapshot.settings.recurring?.length || 0}\nTarjetas: ${snapshot.settings.cardLedger?.cards?.length || 0}\nCompras de tarjeta: ${snapshot.settings.cardLedger?.purchases?.length || 0}\nPagos de tarjeta: ${snapshot.settings.cardLedger?.payments?.length || 0}`;
   }
   function showConflict(error) {
     blocked = true;
@@ -160,7 +160,7 @@
     notify: enableWrites
   };
   // Block mutating handlers before they run. Queries, navigation and exports remain available offline.
-  const mutating = target => target.closest('#addButton,#resetButton,#processRecurring,#importJsonButton,[data-edit],[data-delete],[data-budget-delete],[data-goal-add],[data-goal-delete],[data-recurring-delete],[data-type-save],[data-type-delete],[data-category-save],[data-category-delete]');
+  const mutating = target => target.closest('#addButton,#resetButton,#processRecurring,#importJsonButton,[data-card-action],#cardUseBalance,#creditCardCancel,[data-edit],[data-delete],[data-budget-delete],[data-goal-add],[data-goal-delete],[data-recurring-delete],[data-type-save],[data-type-delete],[data-category-save],[data-category-delete]');
   document.addEventListener('click', event => { if (mutating(event.target) && (!online || blocked || saving || timer)) { event.preventDefault(); event.stopImmediatePropagation(); status('Espera al guardado o recupera la conexión para editar.', 'offline'); } }, true);
   document.addEventListener('submit', event => { if (event.target.matches('.app form,#movementForm') && (!online || blocked || saving || timer)) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
   $('#loginForm').addEventListener('submit', async event => {
@@ -205,6 +205,7 @@
     }
     const merged = { ...draft.settings };
     for (const key of ['expenseCategories', 'incomeCategories']) merged[key] = [...new Set([...(merged[key] || []), ...(oldSettings[key] || [])])];
+    if(oldSettings.cardLedger&&!merged.cardLedger)merged.cardLedger=oldSettings.cardLedger;
     for (const key of ['types', 'budgets', 'goals', 'recurring']) {
       const list = [...(merged[key] || [])];
       for (const item of oldSettings[key] || []) if (!list.some(x => JSON.stringify(x) === JSON.stringify(item))) list.push(item);

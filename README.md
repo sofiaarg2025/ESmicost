@@ -18,6 +18,19 @@ Cada perfil tiene una versión que el servidor compara de forma atómica al guar
 
 La comprobación abarca todo el perfil (movimientos, presupuestos, metas, listas y recurrencias). Esto también puede avisar si los dispositivos editaron registros distintos; es una protección conservadora para evitar pérdidas en las operaciones que actualizan varias listas a la vez.
 
+## Tarjetas y vencimientos
+
+Cada perfil tiene sus propias tarjetas de crédito o virtuales, identificadas por nombre y últimos cuatro dígitos. No se guardan números completos, códigos de seguridad ni claves bancarias.
+
+- Registra días de cierre y vencimiento (1 a 31). Los meses cortos usan su último día. Una compra posterior al cierre pasa al ciclo siguiente; puedes corregir el primer vencimiento sugerido para que coincida con tu resumen real.
+- Las compras incluyen un importe total final y de 1 a 120 cuotas. Los centavos se reparten sin alterar el total. Cambiar el calendario de una tarjeta no modifica las cuotas ya creadas.
+- Las compras generan deuda, sin sumar un gasto al balance. Registrar un pago parcial o total aplica el importe a las cuotas más antiguas y crea exactamente un gasto asociado. No se permite pagar más que el saldo pendiente.
+- Los registros de pago se gestionan desde esta sección. Anular un registro restaura el saldo y elimina su gasto asociado; no realiza ni anula operaciones bancarias. Las compras con pagos aplicados no se pueden quitar hasta anular esos registros.
+- El mes elegido muestra cuotas, pagos aplicados y saldos. Los avisos aparecen en la sección y en el resumen; la anticipación se puede cambiar de 0 a 90 días. Los vencidos se muestran siempre. No se envían avisos fuera de la aplicación.
+- Puedes archivar tarjetas para dejar de registrar nuevas compras, conservando sus saldos e historial. Los pagos siguen disponibles para las archivadas.
+
+Tarjetas, compras y pagos se incluyen en los respaldos y en el control de conflictos del perfil. Los importes usan la moneda elegida en la aplicación; cambiarla no convierte los importes existentes.
+
 ## Sin conexión y respaldos
 
 Después de una sesión con conexión, este navegador conserva una copia del perfil para consultar sin conexión. No se permiten cambios ni nuevas sesiones sin conexión. El navegador debe haber descargado la aplicación previamente para poder abrirla sin red. Los gráficos requieren que esté disponible Chart.js; el resto de la consulta funciona sin esa biblioteca.

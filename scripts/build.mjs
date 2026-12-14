@@ -23,7 +23,7 @@ async function checkSources(directory = '.') {
 
 await checkSources();
 await mkdir('dist', { recursive: true });
-for (const file of ['index.html', 'extras.js', 'cloud.js', 'cloud.css', 'theme.js', 'theme.css', 'logo.svg', 'sw.js']) {
+for (const file of ['index.html', 'extras.js', 'cloud.js', 'cloud.css', 'theme.js', 'theme.css', 'cards-model.js', 'cards.js', 'cards.css', 'logo.svg', 'sw.js']) {
   await copyFile(file, `dist/${file}`);
 }
 console.log('Aplicación preparada; solo se publican los archivos del navegador.');

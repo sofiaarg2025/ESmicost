@@ -31,5 +31,31 @@ export function validateSnapshot(input) {
     if (settings[key] !== undefined && (!Array.isArray(settings[key]) || settings[key].length > 1000 || settings[key].some(x => typeof x !== 'string' || x.length > 100))) return false;
   }
   if (settings.descriptions !== undefined && (!settings.descriptions || Array.isArray(settings.descriptions) || typeof settings.descriptions !== 'object' || Object.values(settings.descriptions).some(x => !Array.isArray(x) || x.some(v => typeof v !== 'string')))) return false;
+  if (settings.cardLedger !== undefined && !validateCardLedger(settings.cardLedger, input.transactions)) return false;
   return JSON.stringify(input).length <= 1000000;
+}
+
+function validateCardLedger(ledger, transactions) {
+  if (!ledger || !['cards','purchases','payments'].every(key=>Array.isArray(ledger[key])&&ledger[key].length<=1000) || !Number.isInteger(ledger.reminderDays) || ledger.reminderDays<0 || ledger.reminderDays>90) return false;
+  const unique = values => values.every(value=>value&&typeof value.id==='string'&&value.id.length>0&&value.id.length<=120)&&new Set(values.map(value=>value.id)).size===values.length;
+  if (![ledger.cards,ledger.purchases,ledger.payments].every(unique)) return false;
+  const day = value => Number.isInteger(value)&&value>=1&&value<=31;
+  const date = value => typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T12:00:00Z'))&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;
+  const amount = value => Number.isSafeInteger(value)&&value>0&&value<=1000000000000;
+  const cards = new Set(ledger.cards.map(card=>card.id));
+  for (const card of ledger.cards) if (typeof card.name!=='string'||!card.name.trim()||card.name.length>60||!/^\d{4}$/.test(card.last4)||!['credit','virtual'].includes(card.kind)||!day(card.closeDay)||!day(card.dueDay)||typeof card.archived!=='boolean') return false;
+  const bought=new Map(),paid=new Map();
+  for (const purchase of ledger.purchases) {
+    if (!cards.has(purchase.cardId)||typeof purchase.description!=='string'||!purchase.description.trim()||purchase.description.length>120||!date(purchase.date)||!date(purchase.firstDue)||purchase.firstDue<purchase.date||!amount(purchase.amountCents)||!Number.isInteger(purchase.installments)||purchase.installments<1||purchase.installments>120||purchase.amountCents<purchase.installments||!day(purchase.billingDay)) return false;
+    bought.set(purchase.cardId,(bought.get(purchase.cardId)||0)+purchase.amountCents);
+  }
+  for (const payment of ledger.payments) {
+    if (!cards.has(payment.cardId)||!date(payment.date)||!amount(payment.amountCents)) return false;
+    paid.set(payment.cardId,(paid.get(payment.cardId)||0)+payment.amountCents);
+    const matches=transactions.filter(tx=>tx.cardPaymentId===payment.id);
+    if(matches.length!==1||matches[0].type!=='expense'||matches[0].cardId!==payment.cardId||matches[0].date!==payment.date||Math.round(matches[0].amount*100)!==payment.amountCents) return false;
+  }
+  if(transactions.some(tx=>tx.cardPaymentId&&!ledger.payments.some(payment=>payment.id===tx.cardPaymentId))) return false;
+  for(const [cardId,total] of paid)if(total>(bought.get(cardId)||0))return false;
+  return true;
 }

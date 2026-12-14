@@ -7,7 +7,7 @@ import { createApi } from '../netlify/lib/api.mjs';
 import { hashToken } from '../netlify/lib/security.mjs';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const scripts = [await readFile(new URL('../theme.js', import.meta.url), 'utf8'), await readFile(new URL('../cloud.js', import.meta.url), 'utf8'), await readFile(new URL('../extras.js', import.meta.url), 'utf8'), ...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1])];
+const scripts = [await readFile(new URL('../theme.js', import.meta.url), 'utf8'), await readFile(new URL('../cloud.js', import.meta.url), 'utf8'), await readFile(new URL('../extras.js', import.meta.url), 'utf8'), await readFile(new URL('../cards-model.js', import.meta.url), 'utf8'), await readFile(new URL('../cards.js', import.meta.url), 'utf8'), ...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1])];
 const origin = 'https://es-finanzas.test';
 async function waitFor(condition) {
   for (let i = 0; i < 300; i++) { if (condition()) return; await new Promise(resolve => setTimeout(resolve, 10)); }
@@ -119,4 +119,33 @@ test('legacy import requires confirmation and does not delete original browser d
   row = await db.query('SELECT snapshot FROM finance_users WHERE username=$1', ['saeri27']);
   assert.equal(row.rows[0].snapshot.transactions[0].description, 'Movimiento anterior');
   assert.equal(page.window.localStorage.getItem('claro-finanzas-v1'), legacy);
+});
+
+test('card purchases do not duplicate expenses; partial payments persist and can be reversed', async t => {
+  const { db, browser } = await fixture(t);
+  const page=await browser(),d=page.document,w=page.window;
+  const submit=selector=>{const form=d.querySelector(selector);form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:form.querySelector('[type=submit]')}));};
+  const saved=()=>waitFor(()=>d.querySelector('#cloudStatus').textContent==='Guardado en la nube');
+  d.querySelector('#creditCardName').value='Virtual personal';d.querySelector('#creditCardKind').value='virtual';d.querySelector('#creditCardLast4').value='1234';d.querySelector('#creditCardClose').value='25';d.querySelector('#creditCardDue').value='5';
+  submit('#creditCardForm');await saved();
+  d.querySelector('#cardPurchaseDescription').value='Compra en tres cuotas';d.querySelector('#cardPurchaseDate').value='2026-12-10';d.querySelector('#cardPurchaseAmount').value='100';d.querySelector('#cardInstallments').value='3';d.querySelector('#cardFirstDue').value='2027-01-05';
+  submit('#cardPurchaseForm');await saved();
+  let row=(await db.query('SELECT snapshot FROM finance_users WHERE username=$1',['saeri27'])).rows[0].snapshot;
+  assert.equal(row.transactions.length,0);assert.equal(row.settings.cardLedger.purchases.length,1);
+  d.querySelector('#cardPaymentDate').value='2026-12-14';d.querySelector('#cardPaymentAmount').value='40';
+  submit('#cardPaymentForm');await saved();
+  row=(await db.query('SELECT snapshot FROM finance_users WHERE username=$1',['saeri27'])).rows[0].snapshot;
+  assert.equal(row.transactions.length,1);assert.equal(row.transactions[0].amount,40);assert.equal(row.settings.cardLedger.payments.length,1);
+  assert.match(d.querySelector('#expenseValue').textContent,/40/);
+  // Saving another feature must not overwrite the card ledger with its older settings object.
+  d.querySelector('#budgetAmount').value='500';submit('#budgetForm');await saved();
+  const reopened=await browser();
+  assert.match(reopened.document.querySelector('#creditCardList').textContent,/Virtual personal/);
+  assert.match(reopened.document.querySelector('#cardPendingTotal').textContent,/60/);
+  assert.match(reopened.document.querySelector('#expenseValue').textContent,/40/);
+  const button=d.querySelector('[data-card-action="remove-payment"]');button.click();await saved();
+  row=(await db.query('SELECT snapshot FROM finance_users WHERE username=$1',['saeri27'])).rows[0].snapshot;
+  assert.equal(row.transactions.length,0);assert.equal(row.settings.cardLedger.payments.length,0);
+  assert.match(d.querySelector('#cardPendingTotal').textContent,/100/);
+  assert.deepEqual(page.control.errors,[]);
 });
