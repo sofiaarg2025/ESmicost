@@ -1,13 +1,5 @@
 /* Funciones de ES-finanzas: presupuestos, recurrencias, metas y respaldos. */
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-(() => {
-=======
 window.cloud.ready.then(() => {
->>>>>>> ab9b2374431f0d14b7652ccc0e0bdadfeca7cc01
-=======
-window.cloud.ready.then(() => {
->>>>>>> Stashed changes
   'use strict';
   const DATA_KEY = 'claro-finanzas-v1';
   const SETTINGS_KEY = 'claro-settings-v1';
@@ -30,15 +22,7 @@ window.cloud.ready.then(() => {
   settings.recurring = Array.isArray(settings.recurring)?settings.recurring:[];
   settings.descriptions = settings.descriptions&&typeof settings.descriptions==='object'?settings.descriptions:{};
   if($('#currency')&&settings.currency){$('#currency').value=settings.currency;$('#currency').dispatchEvent(new Event('change'));}
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-  const saveSettings = () => {localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));};
-=======
   const saveSettings = () => {window.profileStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));};
->>>>>>> ab9b2374431f0d14b7652ccc0e0bdadfeca7cc01
-=======
-  const saveSettings = () => {window.profileStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));};
->>>>>>> Stashed changes
   const labelFor = (nature) => settings.types.find(x=>x.id===nature)?.label || (nature==='income'?'Ingreso':'Gasto');
   const categoriesFor = nature => nature==='income'?settings.incomeCategories:settings.expenseCategories;
   const money = value => { const currency=$('#currency')?.value||'ARS'; try{return new Intl.NumberFormat('es-AR',{style:'currency',currency,maximumFractionDigits:currency==='CLP'?0:2}).format(Number(value)||0)}catch{return `${currency} ${Number(value)||0}`} };
@@ -117,18 +101,6 @@ window.cloud.ready.then(() => {
   // Budgets, goals, user lists and recurrence rules travel with the JSON backup.
   $('#exportJson')?.addEventListener('click',()=>{const payload={app:'ES-finanzas',version:2,exportedAt:new Date().toISOString(),currency:$('#currency')?.value||'ARS',transactions:getTx(),settings};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`es-finanzas-respaldo-${today()}.json`;a.click();URL.revokeObjectURL(url);toast('Respaldo descargado');});
   $('#importJsonButton')?.addEventListener('click',()=>$('#importJsonFile').click());
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-  $('#importJsonFile')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.transactions)||!data.settings||!confirm('Importar este respaldo reemplazará los movimientos, presupuestos y metas actuales. ¿Continuar?'))return;data.settings.currency=data.currency||data.settings.currency||'ARS';localStorage.setItem(DATA_KEY,JSON.stringify(data.transactions));localStorage.setItem(SETTINGS_KEY,JSON.stringify(data.settings));location.reload();}catch{toast('No se pudo leer el respaldo JSON');}finally{e.target.value='';}});
-
-})();
-=======
   $('#importJsonFile')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.transactions)||!data.settings||!confirm('Importar este respaldo reemplazará los movimientos, presupuestos y metas actuales. ¿Continuar?'))return;data.settings.currency=data.currency||data.settings.currency||'ARS';window.profileStorage.setItem(DATA_KEY,JSON.stringify(data.transactions));window.profileStorage.setItem(SETTINGS_KEY,JSON.stringify(data.settings));window.cloud.reload();}catch{toast('No se pudo leer el respaldo JSON');}finally{e.target.value='';}});
 
 });
->>>>>>> ab9b2374431f0d14b7652ccc0e0bdadfeca7cc01
-=======
-  $('#importJsonFile')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.transactions)||!data.settings||!confirm('Importar este respaldo reemplazará los movimientos, presupuestos y metas actuales. ¿Continuar?'))return;data.settings.currency=data.currency||data.settings.currency||'ARS';window.profileStorage.setItem(DATA_KEY,JSON.stringify(data.transactions));window.profileStorage.setItem(SETTINGS_KEY,JSON.stringify(data.settings));window.cloud.reload();}catch{toast('No se pudo leer el respaldo JSON');}finally{e.target.value='';}});
-
-});
->>>>>>> Stashed changes
