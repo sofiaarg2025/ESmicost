@@ -7,7 +7,7 @@ import { createApi } from '../netlify/lib/api.mjs';
 import { hashToken } from '../netlify/lib/security.mjs';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const scripts = [await readFile(new URL('../cloud.js', import.meta.url), 'utf8'), await readFile(new URL('../extras.js', import.meta.url), 'utf8'), ...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1])];
+const scripts = [await readFile(new URL('../theme.js', import.meta.url), 'utf8'), await readFile(new URL('../cloud.js', import.meta.url), 'utf8'), await readFile(new URL('../extras.js', import.meta.url), 'utf8'), ...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1])];
 const origin = 'https://es-finanzas.test';
 async function waitFor(condition) {
   for (let i = 0; i < 300; i++) { if (condition()) return; await new Promise(resolve => setTimeout(resolve, 10)); }

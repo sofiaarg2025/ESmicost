@@ -1,5 +1,5 @@
-const CACHE = 'es-finanzas-shell-v1';
-const FILES = ['/', '/index.html', '/extras.js', '/cloud.js', '/cloud.css', '/logo.svg'];
+const CACHE = 'es-finanzas-shell-v2';
+const FILES = ['/', '/index.html', '/extras.js', '/cloud.js', '/cloud.css', '/theme.js', '/theme.css', '/logo.svg'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', event => {

@@ -2,6 +2,8 @@
 
 Aplicación de finanzas personales con perfiles privados, usuario y PIN de 6 dígitos. Se publica en https://es-micost.netlify.app/ y utiliza Netlify Database (Postgres) y Netlify Functions.
 
+El botón ☀️/🌙 junto al perfil permite alternar entre tema claro y oscuro. La elección se recuerda en este dispositivo y también se puede cambiar desde la pantalla de acceso.
+
 ## Datos y acceso
 
 - Cada usuario solo puede leer y modificar su propio perfil. El servidor determina el propietario a partir de la sesión; el navegador no elige otro usuario.
