@@ -1,11 +1,8 @@
-/* Funciones de ESfp: presupuestos, recurrencias, metas y sincronización. */
+/* Funciones de ES-finanzas: presupuestos, recurrencias, metas y respaldos. */
 (() => {
   'use strict';
   const DATA_KEY = 'claro-finanzas-v1';
   const SETTINGS_KEY = 'claro-settings-v1';
-  const SUPABASE_CONFIG_KEY = 'claro-supabase-config-v1';
-  const SYNC_DIRTY_KEY = 'claro-sync-dirty-v1';
-  const SYNC_REVISION_KEY = 'claro-sync-revision-v1';
   const DEFAULT_EXPENSES = ['Vivienda','Alimentación','Transporte','Salud','Ocio','Compras','Servicios','Educación','Otros'];
   const DEFAULT_INCOMES = ['Salario','Freelance','Inversiones','Ventas','Regalo','Otros'];
   const DEFAULT_TYPES = [{id:'expense',label:'Gasto',nature:'expense',builtIn:true},{id:'income',label:'Ingreso',nature:'income',builtIn:true}];
@@ -17,7 +14,6 @@
   const getTx = () => { const v=readJson(DATA_KEY,[]); return Array.isArray(v)?v:[]; };
   const defaults = {expenseCategories:DEFAULT_EXPENSES,incomeCategories:DEFAULT_INCOMES,types:DEFAULT_TYPES.map(type=>({...type})),budgets:[],goals:[],recurring:[],descriptions:{}};
   let settings = {...defaults,...readJson(SETTINGS_KEY,{})};
-  let supabaseClient=null, currentUser=null, syncTimer=null, syncBusy=false, dirtyGeneration=0;
   settings.types = Array.isArray(settings.types)&&settings.types.length ? settings.types : DEFAULT_TYPES.map(type=>({...type}));
   settings.expenseCategories = Array.isArray(settings.expenseCategories)?settings.expenseCategories:[...DEFAULT_EXPENSES];
   settings.incomeCategories = Array.isArray(settings.incomeCategories)?settings.incomeCategories:[...DEFAULT_INCOMES];
@@ -26,9 +22,7 @@
   settings.recurring = Array.isArray(settings.recurring)?settings.recurring:[];
   settings.descriptions = settings.descriptions&&typeof settings.descriptions==='object'?settings.descriptions:{};
   if($('#currency')&&settings.currency){$('#currency').value=settings.currency;$('#currency').dispatchEvent(new Event('change'));}
-  const saveSettings = () => {localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));markDirty();};
-  function markDirty(){dirtyGeneration++;localStorage.setItem(SYNC_DIRTY_KEY,'1');if(currentUser){$('#syncStatus').textContent='Cambios pendientes. Sincronizando…';clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncCloud(),700);}}
-  window.claroMarkSyncDirty=markDirty;
+  const saveSettings = () => {localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));};
   const labelFor = (nature) => settings.types.find(x=>x.id===nature)?.label || (nature==='income'?'Ingreso':'Gasto');
   const categoriesFor = nature => nature==='income'?settings.incomeCategories:settings.expenseCategories;
   const money = value => { const currency=$('#currency')?.value||'ARS'; try{return new Intl.NumberFormat('es-AR',{style:'currency',currency,maximumFractionDigits:currency==='CLP'?0:2}).format(Number(value)||0)}catch{return `${currency} ${Number(value)||0}`} };
@@ -66,7 +60,6 @@
   $('#category')?.addEventListener('change',descriptionFromCategory);
   $('#addButton')?.addEventListener('click',()=>setTimeout(()=>{const type=settings.types.find(t=>t.nature===$('#movementType').value);if(type&&$('#movementTypeAlias'))$('#movementTypeAlias').value=type.id;fillCategorySelect();updateDescriptions();},0));
   $('#movementRows')?.addEventListener('click',e=>{if(e.target.closest('[data-edit]'))setTimeout(()=>{const id=e.target.closest('[data-edit]')?.dataset.edit;const tx=getTx().find(x=>x.id===id);fillCategorySelect(tx?.category);if(tx?.typeLabel&&$('#movementTypeAlias'))$('#movementTypeAlias').value=settings.types.find(t=>t.label===tx.typeLabel)?.id||tx.type;updateDescriptions();$('#movementRepeat').value='none';},0);});
-  $('#movementRows')?.addEventListener('click',e=>{if(e.target.closest('[data-delete]'))setTimeout(()=>markDirty(),100);});
 
   // Let transactions reuse descriptions entered previously for the same category.
   $('#movementForm')?.addEventListener('submit',()=>{
@@ -106,57 +99,8 @@
   $('#catalogCategoryList')?.addEventListener('click',e=>{const save=e.target.closest('[data-category-save]'),del=e.target.closest('[data-category-delete]');if(save){const row=save.closest('.feature-item'),field=row.querySelector('[data-category-old]'),old=field.dataset.categoryOld,newName=field.value.trim(),nature=field.dataset.categoryNature,list=categoriesFor(nature);if(!newName)return;if(list.some(x=>x!==old&&x.toLocaleLowerCase('es')===newName.toLocaleLowerCase('es'))){toast('Ya existe esa categoría');return;}const i=list.indexOf(old);if(i>=0)list[i]=newName;const tx=getTx();tx.forEach(t=>{if(t.type===nature&&t.category===old)t.category=newName;});localStorage.setItem(DATA_KEY,JSON.stringify(tx));if(nature==='expense')settings.budgets.forEach(b=>{if(b.category===old)b.category=newName;});const oldKey=`${nature}:${old}`,newKey=`${nature}:${newName}`;if(settings.descriptions[oldKey]){settings.descriptions[newKey]=[...new Set([...(settings.descriptions[newKey]||[]),...settings.descriptions[oldKey]])];delete settings.descriptions[oldKey];}saveSettings();location.reload();}if(del){const name=del.dataset.categoryDelete,nature=del.dataset.categoryNature;if(!confirm(`Quitar la categoría “${name}” de la lista? Los movimientos anteriores se conservarán.`))return;const list=categoriesFor(nature),i=list.indexOf(name);if(i>=0)list.splice(i,1);saveSettings();location.reload();}});
 
   // Budgets, goals, user lists and recurrence rules travel with the JSON backup.
-  $('#exportJson')?.addEventListener('click',()=>{const payload={app:'ESfp',version:2,exportedAt:new Date().toISOString(),currency:$('#currency')?.value||'ARS',transactions:getTx(),settings};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`esfp-respaldo-${today()}.json`;a.click();URL.revokeObjectURL(url);toast('Respaldo descargado');});
+  $('#exportJson')?.addEventListener('click',()=>{const payload={app:'ES-finanzas',version:2,exportedAt:new Date().toISOString(),currency:$('#currency')?.value||'ARS',transactions:getTx(),settings};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`es-finanzas-respaldo-${today()}.json`;a.click();URL.revokeObjectURL(url);toast('Respaldo descargado');});
   $('#importJsonButton')?.addEventListener('click',()=>$('#importJsonFile').click());
-  $('#importJsonFile')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.transactions)||!data.settings||!confirm('Importar este respaldo reemplazará los movimientos, presupuestos y metas actuales. ¿Continuar?'))return;data.settings.currency=data.currency||data.settings.currency||'ARS';localStorage.setItem(DATA_KEY,JSON.stringify(data.transactions));localStorage.setItem(SETTINGS_KEY,JSON.stringify(data.settings));markDirty();location.reload();}catch{toast('No se pudo leer el respaldo JSON');}finally{e.target.value='';}});
+  $('#importJsonFile')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.transactions)||!data.settings||!confirm('Importar este respaldo reemplazará los movimientos, presupuestos y metas actuales. ¿Continuar?'))return;data.settings.currency=data.currency||data.settings.currency||'ARS';localStorage.setItem(DATA_KEY,JSON.stringify(data.transactions));localStorage.setItem(SETTINGS_KEY,JSON.stringify(data.settings));location.reload();}catch{toast('No se pudo leer el respaldo JSON');}finally{e.target.value='';}});
 
-  // Each account owns one cloud snapshot. Row-level security in the companion SQL
-  // file makes sure authenticated users can only read and change their own row.
-  const SNAPSHOT_TABLE='esfp_snapshots';
-  const configForm=$('#supabaseConfigForm'), authForm=$('#supabaseAuthForm');
-  const showSyncStatus=message=>{const node=$('#syncStatus');if(node)node.textContent=message;};
-  const hasLocalContent=()=>getTx().length>0||JSON.stringify(settings)!==JSON.stringify(defaults);
-  const localSnapshot=()=>({transactions:getTx(),settings:{...settings,currency:$('#currency')?.value||settings.currency||'ARS'},currency:$('#currency')?.value||settings.currency||'ARS'});
-  const sameSnapshot=(a,b)=>JSON.stringify(a?.transactions||[])===JSON.stringify(b?.transactions||[])&&JSON.stringify(a?.settings||{})===JSON.stringify(b?.settings||{})&&a?.currency===b?.currency;
-  function mergeList(remote=[],local=[],key=item=>item.id){const merged=new Map();[...remote,...local].forEach(item=>{if(item&&typeof item==='object')merged.set(key(item),item)});return [...merged.values()];}
-  function mergeSnapshots(remoteSnapshot){const local=localSnapshot(),remote=remoteSnapshot||{},remoteSettings=remote.settings||{},mergedSettings={...remoteSettings,...local.settings};for(const key of ['types','budgets','goals','recurring'])mergedSettings[key]=mergeList(remoteSettings[key]||[],local.settings[key]||[],item=>item.id||`${item.label||item.name}:${item.nature||''}`);for(const key of ['expenseCategories','incomeCategories'])mergedSettings[key]=[...new Map([...(remoteSettings[key]||[]),...(local.settings[key]||[])].map(value=>[String(value).toLocaleLowerCase('es'),value])).values()];const descriptions={};for(const source of [remoteSettings.descriptions||{},local.settings.descriptions||{}])for(const [key,values] of Object.entries(source))descriptions[key]=[...new Set([...(descriptions[key]||[]),...(Array.isArray(values)?values:[])])];mergedSettings.descriptions=descriptions;const transactions=mergeList(remote.transactions||[],local.transactions,item=>item.id).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.id).localeCompare(String(b.id)));return{transactions,settings:mergedSettings,currency:local.currency||remote.currency||'ARS'};}
-  async function mergeAndPush(remoteSnapshot,revision){const before=localSnapshot(),merged=mergeSnapshots(remoteSnapshot);settings=merged.settings;settings.currency=merged.currency;if($('#currency'))$('#currency').value=merged.currency;localStorage.setItem(DATA_KEY,JSON.stringify(merged.transactions));localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));if(revision)localStorage.setItem(SYNC_REVISION_KEY,revision);markDirty();showSyncStatus('Combinando movimientos de este dispositivo y Supabase…');await pushSnapshot();if(!sameSnapshot(before,merged))location.reload();}
-  function updateAuthControls(){const cfg=readJson(SUPABASE_CONFIG_KEY,{});$('#supabaseUrl').value=cfg.url||'';$('#supabaseAnonKey').value=cfg.key||'';$('#supabaseSignIn').hidden=!cfg.url||Boolean(currentUser);$('#supabaseSignUp').hidden=!cfg.url||Boolean(currentUser);$('#supabaseSignOut').hidden=!currentUser;$('#supabaseEmail').disabled=!cfg.url||Boolean(currentUser);$('#supabasePassword').disabled=!cfg.url||Boolean(currentUser);}
-  async function pushSnapshot(){const generation=dirtyGeneration,snapshot=localSnapshot(),stamp=new Date().toISOString();const {data,error}=await supabaseClient.from(SNAPSHOT_TABLE).upsert({user_id:currentUser.id,snapshot,updated_at:stamp},{onConflict:'user_id'}).select('updated_at').single();if(error)throw error;localStorage.setItem(SYNC_REVISION_KEY,data.updated_at||stamp);if(generation!==dirtyGeneration){localStorage.setItem(SYNC_DIRTY_KEY,'1');showSyncStatus('Hay cambios nuevos; terminando de sincronizar…');clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncCloud(),250);return;}localStorage.removeItem(SYNC_DIRTY_KEY);showSyncStatus(`Sincronizado con ${currentUser.email||'tu cuenta'} · ${new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-digit'}).format(new Date())}`);}
-  function applyRemote(snapshot,revision){const data=snapshot||{},remoteTx=Array.isArray(data.transactions)?data.transactions:[],remoteSettings=data.settings&&typeof data.settings==='object'?data.settings:{...defaults};remoteSettings.currency=data.currency||remoteSettings.currency||'ARS';const before=localSnapshot(),after={transactions:remoteTx,settings:remoteSettings,currency:remoteSettings.currency};localStorage.setItem(DATA_KEY,JSON.stringify(remoteTx));localStorage.setItem(SETTINGS_KEY,JSON.stringify(remoteSettings));localStorage.removeItem(SYNC_DIRTY_KEY);if(revision)localStorage.setItem(SYNC_REVISION_KEY,revision);if(!sameSnapshot(before,after))location.reload();else showSyncStatus(`Actualizado desde Supabase · ${new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-digit'}).format(new Date())}`);}
-  async function syncCloud(){
-    if(!supabaseClient||syncBusy)return;
-    if(!currentUser){const {data}=await supabaseClient.auth.getSession();currentUser=data?.session?.user||null;if(!currentUser){showSyncStatus('Conexión configurada. Inicia sesión para activar la sincronización.');updateAuthControls();return;}}
-    syncBusy=true;showSyncStatus('Sincronizando…');
-    try{
-      const {data:row,error}=await supabaseClient.from(SNAPSHOT_TABLE).select('snapshot,updated_at').eq('user_id',currentUser.id).maybeSingle();
-      if(error)throw error;
-      const dirty=localStorage.getItem(SYNC_DIRTY_KEY)==='1',revision=localStorage.getItem(SYNC_REVISION_KEY);
-      if(!row){await pushSnapshot();return;}
-      if(!dirty&&!revision&&hasLocalContent()){
-        await mergeAndPush(row.snapshot,row.updated_at);return;
-      }
-      if(dirty){
-        if(!revision||revision!==row.updated_at){
-          await mergeAndPush(row.snapshot,row.updated_at);return;
-        }
-        await pushSnapshot();return;
-      }
-      applyRemote(row.snapshot,row.updated_at);
-    }catch(error){showSyncStatus(`No se pudo sincronizar: ${error.message||'revisa la conexión y las políticas SQL'}`);}
-    finally{syncBusy=false;}
-  }
-  function startSupabase(){const cfg=readJson(SUPABASE_CONFIG_KEY,{});if(!cfg.url||!cfg.key){showSyncStatus('Sin configurar. Crea tu proyecto Supabase y pega aquí la URL y la clave pública.');updateAuthControls();return;}if(!window.supabase?.createClient){showSyncStatus('No se pudo cargar Supabase JS. Revisa tu conexión a internet.');return;}try{supabaseClient=window.supabase.createClient(cfg.url,cfg.key);updateAuthControls();supabaseClient.auth.getSession().then(({data,error})=>{if(error)throw error;currentUser=data?.session?.user||null;updateAuthControls();if(currentUser)syncCloud();else showSyncStatus('Conexión lista. Inicia sesión para sincronizar tus datos.');}).catch(error=>showSyncStatus(`Error de autenticación: ${error.message}`));supabaseClient.auth.onAuthStateChange((event,session)=>{currentUser=session?.user||null;updateAuthControls();if(currentUser){showSyncStatus(`Sesión iniciada como ${currentUser.email||'usuario'}.`);setTimeout(()=>syncCloud(),250);}else if(event==='SIGNED_OUT')showSyncStatus('Sesión cerrada. Los datos locales siguen disponibles.');});}catch(error){showSyncStatus(`Configuración inválida: ${error.message}`);}}
-  configForm?.addEventListener('submit',e=>{e.preventDefault();const url=$('#supabaseUrl').value.trim().replace(/\/$/,''),key=$('#supabaseAnonKey').value.trim();if(!/^https:\/\//.test(url)||!key){showSyncStatus('Revisa la URL y la clave pública.');return;}localStorage.setItem(SUPABASE_CONFIG_KEY,JSON.stringify({url,key}));location.reload();});
-  async function authAction(action){if(!supabaseClient){showSyncStatus('Guarda primero la URL y clave pública de Supabase.');return;}if(!authForm.reportValidity())return;const email=$('#supabaseEmail').value.trim(),password=$('#supabasePassword').value;try{const result=action==='signup'?await supabaseClient.auth.signUp({email,password}):await supabaseClient.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(action==='signup'&&!result.data.session){showSyncStatus('Cuenta creada. Revisa tu correo para confirmar el registro y luego inicia sesión.');return;}currentUser=result.data.session?.user||null;updateAuthControls();if(currentUser)await syncCloud();}catch(error){showSyncStatus(`No se pudo completar la acción: ${error.message}`);}}
-  $('#supabaseSignIn')?.addEventListener('click',()=>authAction('signin'));
-  $('#supabaseSignUp')?.addEventListener('click',()=>authAction('signup'));
-  $('#supabaseSignOut')?.addEventListener('click',async()=>{if(!supabaseClient)return;try{if(localStorage.getItem(SYNC_DIRTY_KEY)==='1')await syncCloud();await supabaseClient.auth.signOut();currentUser=null;updateAuthControls();showSyncStatus('Sesión cerrada. Los datos locales siguen disponibles.');}catch(error){showSyncStatus(`No se pudo cerrar sesión: ${error.message}`);}});
-  $('#syncNow')?.addEventListener('click',()=>syncCloud());
-  startSupabase();
-  window.addEventListener('focus',()=>{if(currentUser)syncCloud();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentUser)syncCloud();});
-  setInterval(()=>{if(currentUser)syncCloud();},15000);
 })();
-
-
