@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#f6f7fb">
   <script src="theme.js"></script>
   <meta name="description" content="Control personal de ingresos y gastos con perfiles privados, almacenamiento central en la nube y respaldos.">
-  <title>ES-finanzas — Finanzas personales</title>
+  <title>ES-finanzas</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,7 +73,7 @@
   </dialog>
   <div class="app" hidden>
     <aside class="sidebar" aria-label="Navegación">
-      <div class="side-brand brand"><div class="brand-mark" aria-hidden="true">$</div><div><h1>ES-finanzas</h1><p>Finanzas personales</p></div></div>
+      <div class="side-brand brand"><div class="brand-mark" aria-hidden="true">$</div><div><h1>ES-finanzas</h1></div></div>
       <p class="side-label">MENÚ</p>
       <nav class="nav-items" aria-label="Secciones de ES-finanzas">
         <a class="nav-link active" href="#summarySection" data-section="summarySection" data-title="Resumen financiero" aria-current="location"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/></svg>Resumen</a>
@@ -85,7 +85,7 @@
       </nav>      <div class="side-bottom"><div class="privacy-card"><strong>Tus finanzas, a tu manera</strong><p>Tus datos son privados y se guardan en la nube de Netlify.</p></div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">$</div><div><h1>ES-finanzas</h1><p>Finanzas personales</p></div></div><div class="top-actions"><label class="sr-only" for="currency">Moneda</label><select id="currency" class="currency-select" aria-label="Moneda"><option value="ARS">ARS $</option><option value="USD">USD $</option><option value="EUR">EUR €</option><option value="MXN">MXN $</option><option value="CLP">CLP $</option><option value="UYU">UYU $</option></select><button class="icon-button" id="resetButton" title="Reiniciar datos" aria-label="Reiniciar datos"><svg viewBox="0 0 24 24" fill="none"><path d="M3.8 11a8.3 8.3 0 1 1 .7 4.4M3.8 5.8V11h5.3M12 7.5V12l3 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></header>
+      <header class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">$</div><div><h1>ES-finanzas</h1></div></div><div class="top-actions"><label class="sr-only" for="currency">Moneda</label><select id="currency" class="currency-select" aria-label="Moneda"><option value="ARS">ARS $</option><option value="USD">USD $</option><option value="EUR">EUR €</option><option value="MXN">MXN $</option><option value="CLP">CLP $</option><option value="UYU">UYU $</option></select><button class="icon-button" id="resetButton" title="Reiniciar datos" aria-label="Reiniciar datos"><svg viewBox="0 0 24 24" fill="none"><path d="M3.8 11a8.3 8.3 0 1 1 .7 4.4M3.8 5.8V11h5.3M12 7.5V12l3 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></header>
       <section class="page-heading"><div><div class="eyebrow">FINANZAS PERSONALES</div><h2 id="pageTitle">Resumen financiero</h2></div><button class="primary-button" id="addButton"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Nuevo movimiento</button></section>
       <section class="dashboard-section" id="summarySection" aria-labelledby="summaryHeading"><div class="section-heading"><div><div class="eyebrow">PANORAMA</div><h2 id="summaryHeading">Estado de tus cuentas</h2></div></div><section class="cards" aria-label="Resumen financiero">
         <article class="summary-card balance"><div class="card-label"><span class="card-icon blue"><svg viewBox="0 0 24 24" fill="none"><path d="M3 8.5h18v11H3zM3 8.5l2-4h14l2 4M16 14h2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/><circle cx="15" cy="14" r=".8" fill="currentColor"/></svg></span>Balance total</div><div class="card-value" id="balanceValue">$ 0</div><div class="card-foot">Ingresos menos gastos registrados</div><div class="trend" id="balanceFoot">Al día con tus finanzas</div></article>
